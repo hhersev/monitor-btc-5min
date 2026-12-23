@@ -1,0 +1,46 @@
+name: Monitor Tendencia BTC/EUR (diario)
+
+'on':
+  schedule:
+    # Hora UTC. 07:17 UTC = 08:17 en Madrid (invierno) / 09:17 (verano).
+    - cron: '17 7 * * *'
+    # Respaldo: si la primera falló o GitHub la saltó, esta la hace.
+    # Si la primera ya procesó la vela del día, esta no hace nada.
+    - cron: '47 10 * * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'check = comprobación normal · test = solo mensaje de prueba'
+        required: false
+        default: 'check'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-tendencia
+  cancel-in-progress: false
+
+jobs:
+  tendencia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: pip install pandas requests yfinance gspread google-auth
+
+      - name: Ejecutar el monitor de tendencia
+        env:
+          TELEGRAM_TOKEN_TREND: ${{ secrets.TELEGRAM_TOKEN_TREND }}
+          TELEGRAM_CHAT_ID_TREND: ${{ secrets.TELEGRAM_CHAT_ID_TREND }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: python monitor_tendencia_ghactions.py "${{ github.event.inputs.modo || 'check' }}"
